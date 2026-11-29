@@ -36,7 +36,7 @@ body {
 }
 .hud {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr 1fr;
   align-items: center;
   gap: 8px;
   max-width: 520px;
@@ -108,7 +108,7 @@ button:active { transform: translateY(1px); }
 
 <div class="hud">
   <div class="team red"><span class="score" id="sr">0</span><span class="tname"><span>Sarı-Kırmızı</span><span><span id="nr">0</span> top</span></span></div>
-  <div class="clock" id="tm">3:00</div>
+  <div class="clock" id="tm"></div>
   <div class="team blue"><span class="tname"><span>Sarı-Lacivert</span><span><span id="nb">0</span> top</span></span><span class="score" id="sb">0</span></div>
 </div>
 
@@ -146,7 +146,7 @@ button:active { transform: translateY(1px); }
   var TNAME = { red: 'Sarı-Kırmızı', blue: 'Sarı-Lacivert' };
   var NAMES = ['Ahmet','Mehmet','Ayşe','Fatma','Can','Elif','Burak','Zeynep','Emre','Selin','Kaan','Deniz','Ece','Mert','Cem','Buse'];
   var VALS = [10, 4, 2, 1, 2, 4, 10];
-  var MATCH = 180, MAX_BALLS = 90, MAX_PER_EVENT = 30;
+  var MATCH = 999999999, MAX_BALLS = 90, MAX_PER_EVENT = 30;
   var G = 900, BR = 6, PR = 4, E = 0.5, SLOT_Y = 530;
 
   var GIFTS = [
