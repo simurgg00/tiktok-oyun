@@ -18,7 +18,7 @@ let retrying = false;
 
 function start() {
   retrying = false;
-  const t = new TikTokLiveConnection(USER);
+  const t = new TikTokLiveConnection(USER, {});
 
   t.on(WebcastEvent.GIFT, (d) => {
     const type = d.giftType ?? (d.giftDetails && d.giftDetails.giftType);
