@@ -13,18 +13,21 @@ const send = (o) => {
   wss.clients.forEach((c) => { if (c.readyState === 1) c.send(m); });
 };
 
+// Hediye numarası -> oyundaki ad. Eksikleri loglardan öğrenip buraya ekleriz.
+const IDS = { 5655: 'Gül', 5269: 'TikTok' };
+
 const USER = process.env.TIKTOK_USER;
 let retrying = false;
 
 function start() {
   retrying = false;
-  const t = new TikTokLiveConnection(USER, { enableExtendedGiftInfo: true });
+  const t = new TikTokLiveConnection(USER, {});
 
   t.on(WebcastEvent.GIFT, (d) => {
     const type = d.giftType ?? (d.giftDetails && d.giftDetails.giftType);
     if (type === 1 && d.repeatEnd === false) return; // seri sürerken sayma
-    const name = d.giftName ?? (d.giftDetails && d.giftDetails.giftName) ?? (d.extendedGiftInfo && d.extendedGiftInfo.name) ?? (d.giftDetails && d.giftDetails.name);
-    console.log('HEDİYE:', name, 'x' + d.repeatCount, 'id=' + d.giftId, JSON.stringify(d.giftDetails || {}).slice(0, 300));
+    const name = IDS[d.giftId] || d.giftName || (d.giftDetails && d.giftDetails.giftName);
+    console.log('HEDİYE:', name, 'x' + d.repeatCount, 'id=' + d.giftId, 'coin=' + (d.diamondCount ?? (d.giftDetails && d.giftDetails.diamondCount)));
     send({ type: 'gift', user: d.user.uniqueId, gift: name, count: d.repeatCount || 1 });
   });
 
