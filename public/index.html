@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plinko Savaşı</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;700&display=swap">
+<style>
+:root {
+  --ink: #0b1a12;
+  --panel: #12281b;
+  --chalk: #f4f7f2;
+  --muted: #9db3a4;
+  --red: #e5383b;
+  --red-text: #ff6b6e;
+  --navy: #2b3f9e;
+  --navy-text: #7d93ff;
+  --gold: #ffd23f;
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --body: 'Barlow', Arial, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--ink);
+  color: var(--chalk);
+  font-family: var(--body);
+  box-sizing: border-box;
+}
+.hud {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+  max-width: 520px;
+  width: 100%;
+  margin: 0 auto;
+}
+.team { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.team.blue { justify-content: flex-end; }
+.score { font-family: var(--display); font-weight: 700; font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums; }
+.team.red .score { color: var(--red-text); }
+.team.blue .score { color: var(--navy-text); }
+.tname { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); line-height: 1.1; }
+.team.blue .tname { align-items: flex-end; text-align: right; }
+.clock { font-family: var(--display); font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; color: var(--gold); text-align: center; }
+.stage { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; }
+canvas { display: block; border-radius: 6px; background: #10261a; }
+.gifts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  max-width: 520px;
+  width: 100%;
+  margin: 0 auto;
+}
+.gcard { background: var(--panel); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.gh { font-family: var(--display); font-weight: 700; font-size: 20px; line-height: 1.1; margin-bottom: 4px; }
+.gh.red { color: var(--red-text); }
+.gh.blue { color: var(--navy-text); }
+.gitems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.gitem { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.gitem img { height: 40px; width: auto; max-width: 100%; object-fit: contain; }
+.gitem span { font-weight: 700; font-size: 13px; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--gold); }
+.panel {
+  max-width: 520px;
+  width: 100%;
+  margin: 0 auto;
+  background: var(--panel);
+  border-radius: 8px;
+  padding: 10px;
+  box-sizing: border-box;
+}
+.panel[hidden] { display: none; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.row + .row { margin-top: 8px; }
+button {
+  flex: 1 1 0;
+  min-width: 96px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+  font: 700 14px var(--body);
+  color: #fff;
+  cursor: pointer;
+}
+button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+button:active { transform: translateY(1px); }
+.b-red { background: var(--red); }
+.b-blue { background: var(--navy); }
+.b-like { background: #2a4a37; color: var(--chalk); }
+.note { margin: 8px 0 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; max-width: 520px; width: 100%; margin: 0 auto; font-size: 12px; color: var(--muted); }
+.bar .info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bar .btns { display: flex; gap: 6px; flex: 0 0 auto; }
+.bar button { flex: 0 0 auto; min-width: 0; min-height: 32px; padding: 0 12px; background: var(--panel); color: var(--chalk); font-size: 12px; }
+.bar button.on { background: var(--gold); color: #1a1500; }
+</style>
+</head>
+<body>
+
+<div class="hud">
+  <div class="team red"><span class="score" id="sr">0</span><span class="tname"><span>Sarı-Kırmızı</span><span><span id="nr">0</span> top</span></span></div>
+  <div class="clock" id="tm" hidden></div>
+  <div class="team blue"><span class="tname"><span>Sarı-Lacivert</span><span><span id="nb">0</span> top</span></span><span class="score" id="sb">0</span></div>
+</div>
+
+<div class="stage" id="stage"><canvas id="c"></canvas></div>
+
+<div class="gifts" id="gifts"></div>
+
+<div class="bar">
+  <div class="info"><span id="lead">Marş: yok</span><span id="ws">Köprü: yok (test modu)</span></div>
+  <div class="btns">
+    <button id="snd" type="button">Sesi aç</button>
+    <button id="fs" type="button">Tam ekran</button>
+    <button id="tg" type="button">Test panelini gizle</button>
+  </div>
+</div>
+
+<div class="panel" id="panel">
+  <div class="row" id="t-red"></div>
+  <div class="row" id="t-blue"></div>
+  <div class="row"><button class="b-like" id="t-lk" type="button">Beğeni</button></div>
+  <p class="note">Bu düğmeler gerçek hediyenin yerine geçer. Yorumlar oyunu etkilemez. Beğeni topları sallar ve konfeti patlatır. Topun düştüğü gözedeki sayı takıma puan olur. Önde olan takımın müziği çalar, sesi açmak için "Sesi aç" düğmesine bas.</p>
+</div>
+
+<script src="gift-images.js"></script>
+<script src="audio-data.js"></script>
+<script>
+(function () {
+  var W = 360, H = 640;
+  var cv = document.getElementById('c');
+  var ctx = cv.getContext('2d');
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = W * dpr; cv.height = H * dpr;
+
+  var COL = { red: '#e5383b', blue: '#2b3f9e' };
+  var TXT = { red: '#ff6b6e', blue: '#7d93ff' };
+  var TNAME = { red: 'Sarı-Kırmızı', blue: 'Sarı-Lacivert' };
+  var NAMES = ['Ahmet','Mehmet','Ayşe','Fatma','Can','Elif','Burak','Zeynep','Emre','Selin','Kaan','Deniz','Ece','Mert','Cem','Buse'];
+  var VALS = [10, 4, 2, 1, 2, 4, 10];
+  var MATCH = 999999999, MAX_BALLS = 90, MAX_PER_EVENT = 30;
+  var G = 900, BR = 6, PR = 4, E = 0.5, SLOT_Y = 530;
+
+  var GIFTS = [
+    { team: 'red',  label: 'Gül',           coins: 1,  balls: 1, alias: ['gül', 'gul', 'rose'] },
+    { team: 'red',  label: 'Parmak kalp',   coins: 5,  balls: 2, alias: ['parmak kalp', 'finger heart'] },
+    { team: 'red',  label: 'Parfüm',        coins: 20, balls: 3, alias: ['parfüm', 'parfum', 'perfume'] },
+    { team: 'blue', label: 'TikTok',        coins: 1,  balls: 1, alias: ['tiktok', 'tik tok'] },
+    { team: 'blue', label: 'Nazar boncuğu', coins: 5,  balls: 2, alias: ['nazar boncuğu', 'nazar boncugu', 'evil eye'] },
+    { team: 'blue', label: 'Buket',         coins: 20, balls: 3, alias: ['buket', 'bouquet'] }
+  ];
+  function findGift(name) {
+    var n = String(name || '').toLocaleLowerCase('tr').trim();
+    for (var i = 0; i < GIFTS.length; i++) {
+      var g = GIFTS[i];
+      if (g.alias.indexOf(n) >= 0 || g.label.toLocaleLowerCase('tr') === n) return g;
+    }
+    return null;
+  }
+
+  function r(a, b) { return a + Math.random() * (b - a); }
+  function randName() { return NAMES[Math.floor(Math.random() * NAMES.length)] + Math.floor(r(1, 99)); }
+
+  (function () {
+    var box = document.getElementById('gifts');
+    ['red', 'blue'].forEach(function (team) {
+      var d = document.createElement('div'); d.className = 'gcard';
+      var h = document.createElement('div'); h.className = 'gh ' + team; h.textContent = TNAME[team];
+      d.appendChild(h);
+      var items = document.createElement('div'); items.className = 'gitems';
+      GIFTS.filter(function (g) { return g.team === team; }).forEach(function (g) {
+        var it = document.createElement('div'); it.className = 'gitem';
+        var src = (window.GIFTIMG || {})[g.label];
+        if (src) {
+          var im = document.createElement('img'); im.src = src; im.alt = g.label;
+          it.appendChild(im);
+        } else {
+          var nm = document.createElement('span'); nm.textContent = g.label;
+          it.appendChild(nm);
+        }
+        var b = document.createElement('span'); b.textContent = g.balls + ' top';
+        it.appendChild(b); items.appendChild(it);
+      });
+      d.appendChild(items);
+      box.appendChild(d);
+    });
+    GIFTS.forEach(function (g) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = g.team === 'red' ? 'b-red' : 'b-blue';
+      btn.textContent = g.label;
+      btn.onclick = function () { handle({ type: 'gift', user: randName(), gift: g.label }); };
+      document.getElementById('t-' + g.team).appendChild(btn);
+    });
+  })();
+
+  var pegs = [];
+  for (var row = 0; row < 11; row++) {
+    var y = 90 + row * 36;
+    var even = row % 2 === 0;
+    var n = even ? 9 : 8;
+    for (var i = 0; i < n; i++) pegs.push({ x: (even ? 20 : 40) + i * 40, y: y });
+  }
+
+  var board = document.createElement('canvas');
+  board.width = W * dpr; board.height = H * dpr;
+  (function () {
+    var bc = board.getContext('2d');
+    bc.scale(dpr, dpr);
+    bc.fillStyle = '#10261a';
+    bc.fillRect(0, 0, W, H);
+    bc.fillStyle = 'rgba(244,247,242,.9)';
+    pegs.forEach(function (p) { bc.beginPath(); bc.arc(p.x, p.y, PR, 0, Math.PI * 2); bc.fill(); });
+    var sw = W / 7;
+    for (var i = 0; i < 7; i++) {
+      bc.fillStyle = 'rgba(255,210,63,' + (0.14 + 0.086 * VALS[i]) + ')';
+      bc.fillRect(i * sw + 1, 500, sw - 2, H - 500);
+      bc.fillStyle = VALS[i] >= 10 ? '#241c00' : '#f4f7f2';
+      bc.font = '700 26px "Barlow Condensed", "Arial Narrow", sans-serif';
+      bc.textAlign = 'center'; bc.textBaseline = 'middle';
+      bc.fillText(String(VALS[i]), i * sw + sw / 2, 585);
+    }
+    bc.strokeStyle = 'rgba(244,247,242,.7)'; bc.lineWidth = 2;
+    for (var j = 0; j <= 7; j++) { bc.beginPath(); bc.moveTo(j * sw, 500); bc.lineTo(j * sw, H); bc.stroke(); }
+  })();
+
+  var balls = [], confetti = [], floats = [], ticker = [];
+  var flash = [0, 0, 0, 0, 0, 0, 0];
+  var pend = { red: 0, blue: 0 };
+  var st = { red: 0, blue: 0, left: MATCH, over: false, overT: 0, spawnAcc: 0, turn: 'red' };
+
+  function burst(x, y, n, palette) {
+    for (var i = 0; i < n; i++) {
+      var a = r(0, Math.PI * 2), s = r(60, 220);
+      confetti.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, life: r(0.9, 1.8), size: r(3, 6), c: palette[Math.floor(Math.random() * palette.length)] });
+    }
+  }
+  function say(text, color) {
+    ticker.unshift({ text: text, color: color, t: 3.5 });
+    if (ticker.length > 3) ticker.pop();
+  }
+
+  var elSr = document.getElementById('sr'), elSb = document.getElementById('sb'), elTm = document.getElementById('tm');
+  var elNr = document.getElementById('nr'), elNb = document.getElementById('nb'), elLead = document.getElementById('lead');
+  var lastClock = '';
+  function count(team) { return pend[team] + balls.filter(function (b) { return b.team === team; }).length; }
+  function leader() { return st.red > st.blue ? 'red' : (st.blue > st.red ? 'blue' : null); }
+  function updateHud() {
+    elSr.textContent = st.red; elSb.textContent = st.blue;
+    elNr.textContent = count('red'); elNb.textContent = count('blue');
+    var l = leader();
+    elLead.textContent = l ? ('Önde: ' + TNAME[l] + ' · marş ' + (soundOn ? 'çalıyor' : 'kapalı')) : 'Marş: yok (beraberlik)';
+    updateAnthem();
+  }
+  function updateClock() {
+    var s = Math.max(0, Math.ceil(st.left));
+    var txt = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    if (txt !== lastClock) { elTm.textContent = txt; lastClock = txt; }
+  }
+
+  var ac = null, soundOn = false, anth = null, noiseBuf = null;
+  var SONGS = {
+    red: { bpm: 128, wave: 'square', notes: [
+      [60,.5],[60,.5],[64,.5],[67,.5],[72,1],[67,1],
+      [65,.5],[65,.5],[69,.5],[72,.5],[71,1],[67,1],
+      [64,.5],[64,.5],[67,.5],[72,.5],[76,1],[72,1],
+      [71,.5],[69,.5],[67,1],[60,2]] },
+    blue: { bpm: 112, wave: 'sawtooth', notes: [
+      [57,.5],[60,.5],[64,1],[64,.5],[62,.5],[60,1],
+      [57,.5],[60,.5],[64,1],[67,.5],[65,.5],[64,1],
+      [69,1],[67,.5],[65,.5],[64,1],[62,1],
+      [60,.5],[62,.5],[64,.5],[60,.5],[57,2]] }
+  };
+
+  function mkNoise() {
+    var len = Math.floor(ac.sampleRate * 0.12);
+    noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+  function note(a, midi, t, dur, wave) {
+    var f = 440 * Math.pow(2, (midi - 69) / 12);
+    var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.16, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.08, dur));
+    lp.connect(g); g.connect(a.g);
+    [0, 7].forEach(function (cents) {
+      var o = ac.createOscillator();
+      o.type = wave; o.frequency.value = f; o.detune.value = cents;
+      o.connect(lp); o.start(t); o.stop(t + Math.max(0.1, dur) + 0.05);
+    });
+  }
+  function kick(a, t) {
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(0.55, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g); g.connect(a.g); o.start(t); o.stop(t + 0.2);
+  }
+  function clap(a, t) {
+    var s = ac.createBufferSource(); s.buffer = noiseBuf;
+    var hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1500;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.3, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    s.connect(hp); hp.connect(g); g.connect(a.g); s.start(t); s.stop(t + 0.12);
+  }
+  function playAnthem(team) {
+    var song = SONGS[team], spb = 60 / song.bpm;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, ac.currentTime);
+    g.gain.linearRampToValueAtTime(0.6, ac.currentTime + 0.25);
+    g.connect(ac.destination);
+    var t0 = ac.currentTime + 0.1;
+    var a = { team: team, g: g, idx: 0, t: t0, bt: t0, beat: 0, timer: null };
+    function tick() {
+      while (a.t < ac.currentTime + 0.25) {
+        var n = song.notes[a.idx];
+        if (n[0] !== null) note(a, n[0], a.t, n[1] * spb * 0.9, song.wave);
+        a.t += n[1] * spb; a.idx = (a.idx + 1) % song.notes.length;
+      }
+      while (a.bt < ac.currentTime + 0.25) {
+        kick(a, a.bt);
+        if (a.beat % 2 === 1) clap(a, a.bt);
+        a.bt += spb; a.beat++;
+      }
+    }
+    a.timer = setInterval(tick, 80);
+    tick();
+    return a;
+  }
+  function stopAnthem() {
+    if (!anth) return;
+    var a = anth; anth = null;
+    clearInterval(a.timer);
+    try {
+      a.g.gain.cancelScheduledValues(ac.currentTime);
+      a.g.gain.setValueAtTime(a.g.gain.value, ac.currentTime);
+      a.g.gain.linearRampToValueAtTime(0.0001, ac.currentTime + 0.2);
+    } catch (e) {}
+    setTimeout(function () { try { a.g.disconnect(); } catch (e) {} }, 500);
+  }
+  var files = window.AUDIO || {};
+  var hasFiles = !!(files.red && files.blue);
+  var player = null, playing = null;
+  function playFile(team) {
+    if (!player) { player = new Audio(); player.loop = true; player.volume = 0.9; }
+    if (team === null) { player.pause(); playing = null; return; }
+    if (playing === team) return;
+    playing = team;
+    player.src = files[team];
+    var p = player.play();
+    if (p && p.catch) p.catch(function () { playing = null; });
+  }
+  function updateAnthem() {
+    var want = soundOn ? leader() : null;
+    if (hasFiles) { playFile(want); return; }
+    if (!ac) return;
+    if (anth && anth.team === want) return;
+    stopAnthem();
+    if (want) anth = playAnthem(want);
+  }
+  function blip(val) {
+    if (!soundOn || !ac) return;
+    var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = 'triangle';
+    o.frequency.value = 500 + val * 60;
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.14);
+  }
+  var sndBtn = document.getElementById('snd');
+  sndBtn.onclick = function () {
+    soundOn = !soundOn;
+    if (soundOn) {
+      if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); mkNoise(); }
+      ac.resume();
+    }
+    sndBtn.textContent = soundOn ? 'Sesi kapat' : 'Sesi aç';
+    sndBtn.className = soundOn ? 'on' : '';
+    if (!soundOn) stopAnthem();
+    updateHud();
+  };
+
+  function addBalls(team, n) {
+    if (st.over) return;
+    pend[team] += n;
+    updateHud();
+  }
+  function spawn(team) {
+    balls.push({ x: W / 2 + r(-34, 34), y: 30, vx: r(-30, 30), vy: 0, team: team });
+  }
+
+  function like(n) {
+    var k = Math.min(n * 6, 90);
+    balls.forEach(function (b) { b.vx += r(-k, k); b.vy -= r(0, k * 0.4); });
+    var c = Math.min(Math.ceil(n / 4), 8);
+    for (var i = 0; i < c; i++) burst(r(40, 320), r(60, 460), 6, ['#ffd23f', '#f4f7f2', COL.red, '#7d93ff']);
+  }
+
+  function handle(ev) {
+    if (!ev || !ev.type) return;
+    var user = String(ev.user || 'Misafir').slice(0, 24);
+    if (ev.type === 'gift') {
+      var g = findGift(ev.gift);
+      if (!g || st.over) return;
+      var n = Math.min(MAX_PER_EVENT, g.balls * (Math.max(1, Math.floor(Number(ev.count)) || 1)));
+      addBalls(g.team, n);
+      say(user + ' · ' + g.label + ' → ' + TNAME[g.team] + ' +' + n + ' top', TXT[g.team]);
+    } else if (ev.type === 'like') {
+      like(Number(ev.count) || 1);
+    }
+  }
+  window.tiktokEvent = handle;
+
+  function score(b) {
+    var i = Math.max(0, Math.min(6, Math.floor(b.x / (W / 7))));
+    var v = VALS[i];
+    st[b.team] += v;
+    flash[i] = 0.6;
+    floats.push({ x: b.x, y: SLOT_Y - 10, text: '+' + v, c: TXT[b.team], life: 1.1 });
+    if (v >= 10) burst(b.x, SLOT_Y, 40, [COL[b.team], '#ffd23f', '#f4f7f2']);
+    blip(v);
+    updateHud();
+  }
+
+  function step(h) {
+    for (var k = 0; k < balls.length; k++) {
+      var b = balls[k];
+      b.vy += G * h; b.x += b.vx * h; b.y += b.vy * h;
+      if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx) * 0.5; }
+      else if (b.x > W - BR) { b.x = W - BR; b.vx = -Math.abs(b.vx) * 0.5; }
+      var md = BR + PR;
+      for (var j = 0; j < pegs.length; j++) {
+        var p = pegs[j];
+        var dx = b.x - p.x, dy = b.y - p.y;
+        if (dy > md || dy < -md || dx > md || dx < -md) continue;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < md * md) {
+          var d = Math.sqrt(d2) || 0.001, nx = dx / d, ny = dy / d;
+          b.x = p.x + nx * md; b.y = p.y + ny * md;
+          var vn = b.vx * nx + b.vy * ny;
+          if (vn < 0) { b.vx -= (1 + E) * vn * nx; b.vy -= (1 + E) * vn * ny; b.vx += r(-12, 12); }
+        }
+      }
+      var sp = Math.hypot(b.vx, b.vy);
+      if (sp > 650) { b.vx *= 650 / sp; b.vy *= 650 / sp; }
+    }
+  }
+
+  function update(dt) {
+    if (!st.over) {
+      st.spawnAcc += dt;
+      while (st.spawnAcc >= 0.12) {
+        st.spawnAcc -= 0.12;
+        if (balls.length >= MAX_BALLS) break;
+        var o = st.turn === 'red' ? 'blue' : 'red';
+        var pick = pend[st.turn] > 0 ? st.turn : (pend[o] > 0 ? o : null);
+        if (pick) { pend[pick]--; spawn(pick); st.turn = pick === 'red' ? 'blue' : 'red'; }
+      }
+    }
+    step(dt / 2); step(dt / 2);
+
+    var changed = false;
+    for (var i = balls.length - 1; i >= 0; i--) {
+      if (balls[i].y >= SLOT_Y) { score(balls[i]); balls.splice(i, 1); changed = true; }
+    }
+    if (changed) updateHud();
+
+    for (var s = 0; s < 7; s++) if (flash[s] > 0) flash[s] = Math.max(0, flash[s] - dt);
+    for (var f = floats.length - 1; f >= 0; f--) {
+      floats[f].y -= 30 * dt; floats[f].life -= dt;
+      if (floats[f].life <= 0) floats.splice(f, 1);
+    }
+    for (var t = ticker.length - 1; t >= 0; t--) { ticker[t].t -= dt; if (ticker[t].t <= 0) ticker.splice(t, 1); }
+
+    if (!st.over) {
+      st.left -= dt;
+      if (st.left <= 0) {
+        st.left = 0; st.over = true; st.overT = 8;
+        pend.red = 0; pend.blue = 0;
+        burst(W / 2, H / 2, 90, ['#ffd23f', '#f4f7f2', COL.red, '#7d93ff']);
+        updateHud();
+      }
+    } else {
+      st.overT -= dt;
+      if (st.overT <= 0) {
+        st.red = 0; st.blue = 0; st.left = MATCH; st.over = false;
+        balls = []; pend.red = 0; pend.blue = 0; ticker = [];
+        updateHud();
+      }
+    }
+    updateClock();
+
+    for (var c = confetti.length - 1; c >= 0; c--) {
+      var q = confetti[c];
+      q.vy += 220 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt;
+      if (q.life <= 0 || q.y > H + 20) confetti.splice(c, 1);
+    }
+  }
+
+  function bigText(txt, y, size, color) {
+    ctx.save();
+    ctx.translate(W / 2, y);
+    ctx.font = '700 ' + size + 'px "Barlow Condensed", "Arial Narrow", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 8;
+    ctx.strokeStyle = 'rgba(8,20,13,.85)';
+    ctx.strokeText(txt, 0, 0);
+    ctx.fillStyle = color;
+    ctx.fillText(txt, 0, 0);
+    ctx.restore();
+  }
+
+  function drawBall(b) {
+    ctx.beginPath(); ctx.arc(b.x, b.y, BR, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffd23f'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(b.x, b.y);
+    ctx.arc(b.x, b.y, BR, Math.PI / 2, Math.PI * 1.5);
+    ctx.closePath();
+    ctx.fillStyle = COL[b.team]; ctx.fill();
+    ctx.strokeStyle = 'rgba(8,20,13,.9)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(b.x, b.y, BR, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.drawImage(board, 0, 0, W, H);
+
+    var sw = W / 7;
+    for (var s = 0; s < 7; s++) {
+      if (flash[s] > 0) {
+        ctx.globalAlpha = flash[s] / 0.6 * 0.5;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(s * sw + 1, 500, sw - 2, H - 500);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    balls.forEach(drawBall);
+
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '700 20px "Barlow Condensed", "Arial Narrow", sans-serif';
+    floats.forEach(function (f) {
+      ctx.globalAlpha = Math.min(1, f.life);
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,20,13,.9)'; ctx.lineJoin = 'round';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.c; ctx.fillText(f.text, f.x, f.y);
+    });
+    ctx.globalAlpha = 1;
+
+    confetti.forEach(function (c) {
+      ctx.globalAlpha = Math.min(1, c.life);
+      ctx.fillStyle = c.c;
+      ctx.fillRect(c.x, c.y, c.size, c.size * 0.6);
+    });
+    ctx.globalAlpha = 1;
+
+    ctx.font = '700 14px Barlow, Arial, sans-serif';
+    ticker.forEach(function (t, i) {
+      ctx.globalAlpha = Math.min(1, t.t);
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,20,13,.9)'; ctx.lineJoin = 'round';
+      ctx.strokeText(t.text, W / 2, 22 + i * 20);
+      ctx.fillStyle = t.color; ctx.fillText(t.text, W / 2, 22 + i * 20);
+    });
+    ctx.globalAlpha = 1;
+
+    if (st.over) {
+      var l = leader();
+      var w = l ? TNAME[l] + ' kazandı' : 'Berabere';
+      bigText('MAÇ BİTTİ', H / 2 - 30, 64, '#f4f7f2');
+      bigText(w, H / 2 + 30, 40, l ? TXT[l] : '#ffd23f');
+    }
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  var stage = document.getElementById('stage');
+  function fit() {
+    var k = Math.min(stage.clientWidth / W, stage.clientHeight / H);
+    if (!(k > 0)) return;
+    cv.style.width = Math.floor(W * k) + 'px';
+    cv.style.height = Math.floor(H * k) + 'px';
+  }
+  window.addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+
+  document.getElementById('t-lk').onclick = function () { handle({ type: 'like', count: 25 }); };
+
+  var panel = document.getElementById('panel'), tg = document.getElementById('tg');
+  tg.onclick = function () {
+    panel.hidden = !panel.hidden;
+    tg.textContent = panel.hidden ? 'Test panelini göster' : 'Test panelini gizle';
+    fit();
+  };
+
+  document.getElementById('fs').onclick = function () {
+    var d = document.documentElement;
+    if (document.fullscreenElement) { document.exitFullscreen(); }
+    else if (d.requestFullscreen) { d.requestFullscreen(); }
+  };
+  document.addEventListener('fullscreenchange', function () { setTimeout(fit, 100); });
+
+  var wsEl = document.getElementById('ws');
+  var wsUrl = null;
+  try { wsUrl = new URLSearchParams(location.search).get('ws'); } catch (e) {}
+  function connect() {
+    try {
+      var s = new WebSocket(wsUrl);
+      wsEl.textContent = 'Köprü: bağlanıyor';
+      s.onopen = function () { wsEl.textContent = 'Köprü: bağlı'; };
+      s.onmessage = function (m) { try { handle(JSON.parse(m.data)); } catch (e) {} };
+      s.onclose = function () { wsEl.textContent = 'Köprü: koptu, yeniden deniyor'; setTimeout(connect, 3000); };
+      s.onerror = function () { try { s.close(); } catch (e) {} };
+    } catch (e) { wsEl.textContent = 'Köprü: bağlanamadı'; }
+  }
+  if (!wsUrl && location.protocol.indexOf('http') === 0) {
+    wsUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
+  }
+  if (wsUrl) connect();
+
+  addBalls('red', 4); addBalls('blue', 4);
+  updateHud(); updateClock(); fit();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
