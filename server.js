@@ -18,17 +18,28 @@ const IDS = { 5655: 'Gül', 5269: 'TikTok' };
 
 const USER = process.env.TIKTOK_USER;
 let retrying = false;
+const streaks = {}; // kişi+hediye -> son seri sayısı
 
 function start() {
   retrying = false;
   const t = new TikTokLiveConnection(USER, {});
 
   t.on(WebcastEvent.GIFT, (d) => {
-    const type = d.giftType ?? (d.giftDetails && d.giftDetails.giftType);
-    if (type === 1 && d.repeatEnd === false) return; // seri sürerken sayma
     const name = IDS[d.giftId] || d.giftName || (d.giftDetails && d.giftDetails.giftName);
-    console.log('HEDİYE:', name, 'x' + d.repeatCount, 'id=' + d.giftId, 'coin=' + (d.diamondCount ?? (d.giftDetails && d.giftDetails.diamondCount)));
-    send({ type: 'gift', user: d.user.uniqueId, gift: name, count: d.repeatCount || 1 });
+    const rc = d.repeatCount || 1;
+    const key = d.user.uniqueId + ':' + d.giftId;
+    const now = Date.now();
+    const prev = streaks[key] && now - streaks[key].t < 15000 ? streaks[key] : null;
+    let add;
+    if (d.repeatEnd) {
+      add = prev && prev.n === rc ? 0 : rc;   // seri bitti, zaten sayıldıysa tekrar sayma
+      delete streaks[key];
+    } else {
+      add = prev && rc > prev.n ? rc - prev.n : rc;  // sadece artışı say
+      streaks[key] = { n: rc, t: now };
+    }
+    console.log('HEDİYE:', name, 'x' + rc, 'id=' + d.giftId, 'bitti=' + d.repeatEnd, 'eklenen=' + add);
+    if (add > 0) send({ type: 'gift', user: d.user.uniqueId, gift: name, count: add });
   });
 
   t.on(WebcastEvent.LIKE, (d) => {
