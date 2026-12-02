@@ -24,10 +24,14 @@ function start() {
   retrying = false;
   const t = new TikTokLiveConnection(USER, {});
 
+  const who = (u) => (u && (u.uniqueId || u.nickname || (u.userId && String(u.userId)))) || '';
+
   t.on(WebcastEvent.GIFT, (d) => {
+    const nick = who(d.user);
+    if (!nick) console.log('KULLANICI ADI BOŞ:', JSON.stringify(d.user || {}).slice(0, 300));
     const name = IDS[d.giftId] || d.giftName || (d.giftDetails && d.giftDetails.giftName);
     const rc = d.repeatCount || 1;
-    const key = d.user.uniqueId + ':' + d.giftId;
+    const key = nick + ':' + d.giftId;
     const now = Date.now();
     const prev = streaks[key] && now - streaks[key].t < 15000 ? streaks[key] : null;
     let add;
@@ -39,11 +43,11 @@ function start() {
       streaks[key] = { n: rc, t: now };
     }
     console.log('HEDİYE:', name, 'x' + rc, 'id=' + d.giftId, 'bitti=' + d.repeatEnd, 'eklenen=' + add);
-    if (add > 0) send({ type: 'gift', user: d.user.uniqueId, gift: name, count: add });
+    if (add > 0) send({ type: 'gift', user: nick, gift: name, count: add });
   });
 
   t.on(WebcastEvent.LIKE, (d) => {
-    send({ type: 'like', user: d.user.uniqueId, count: d.likeCount || 1 });
+    send({ type: 'like', user: who(d.user), count: d.likeCount || 1 });
   });
 
   const retry = () => {
