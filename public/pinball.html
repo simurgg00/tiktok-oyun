@@ -98,24 +98,20 @@ body.fsmode .panel,body.fsmode .bar,body.fsmode #ctl{display:none!important}
     { k: 'fb', ab: 'FB', name: 'FENERBAHÇE', col: '#1b2f8f', gifts: [
       ['TikTok', 1, ['tiktok', 'tik tok']], ['Nazar boncuğu', 2, ['nazar boncuğu', 'nazar boncugu', 'evil eye']], ['Buket', 3, ['buket', 'bouquet']]] },
     { k: 'ts', ab: 'TS', name: 'TRABZONSPOR', col: '#7a1f3d', gifts: [
-      ['Dondurma Külahı', 1, ['dondurma külahı', 'dondurma kulahi', 'dondurma', 'ice cream cone', 'ice cream']], ['Türk kahvesi', 2, ['türk kahvesi', 'turk kahvesi', 'turkish coffee']], ['Minik Allık', 3, ['minik allık', 'minik allik', 'mini blush']]] },
+      ['Dondurma Külahı', 1, ['dondurma külahı', 'dondurma kulahi', 'dondurma']], ['Türk kahvesi', 2, ['türk kahvesi', 'turk kahvesi']], ['Minik Allık', 3, ['minik allık', 'minik allik']]] },
     { k: 'bjk', ab: 'BJK', name: 'BEŞİKTAŞ', col: '#ffffff', gifts: [
-      ['Lale', 1, ['lale', 'tulip']], ['Aşırı tepki', 2, ['aşırı tepki', 'asiri tepki', 'excessive reaction']], ['LOL', 3, ['lol']]] },
+      ['Lale', 1, ['lale']], ['Aşırı tepki', 2, ['aşırı tepki', 'asiri tepki']], ['LOL', 3, ['lol']]] },
     { k: 'amed', ab: 'AMED', name: 'AMED', col: '#2fa84f', gifts: [
-      ['GG', 1, ['gg']], ['Dönen Top', 2, ['dönen top', 'donen top', 'spinning top']], ['Öfke Modu', 3, ['öfke modu', 'ofke modu', 'rage mode']]] }
+      ['GG', 1, ['gg']], ['Dönen Top', 2, ['dönen top', 'donen top']], ['Öfke Modu', 3, ['öfke modu', 'ofke modu']]] }
   ];
   var byK = {}, st = {}, pend = {}, users = {};
   T.forEach(function (t) { t.edge = t.k === 'bjk' ? '#111' : '#fff'; byK[t.k] = t; st[t.k] = 0; pend[t.k] = 2; });
 
   function findGift(name) {
-    /* Hem Türkçe hem İngilizce küçük harf: "Ice Cream" Türkçe kuralda "ıce" olur, eşleşmezdi */
-    var raw = String(name || '').trim();
-    var ns = [raw.toLocaleLowerCase('tr'), raw.toLowerCase()];
+    var n = String(name || '').toLocaleLowerCase('tr').trim();
     for (var i = 0; i < T.length; i++) for (var j = 0; j < T[i].gifts.length; j++) {
       var g = T[i].gifts[j];
-      for (var k = 0; k < ns.length; k++) {
-        if (g[2].indexOf(ns[k]) >= 0 || g[0].toLocaleLowerCase('tr') === ns[k]) return { t: T[i], g: g };
-      }
+      if (g[2].indexOf(n) >= 0 || g[0].toLocaleLowerCase('tr') === n) return { t: T[i], g: g };
     }
     return null;
   }
@@ -301,8 +297,7 @@ body.fsmode .panel,body.fsmode .bar,body.fsmode #ctl{display:none!important}
     if (!e || !e.type) return;
     var u = String(e.user || 'Misafir').slice(0, 24);
     if (e.type === 'gift') {
-      var f = findGift(e.gift);
-      if (!f) { try { console.warn('Tanınmayan hediye, top çıkmadı:', e.gift); } catch (x) {} return; }
+      var f = findGift(e.gift); if (!f) return;
       var n = Math.min(MAX_EV, f.g[1] * (Math.max(1, Math.floor(Number(e.count)) || 1)));
       pend[f.t.k] += n;
       users[u] = (users[u] || 0) + Math.max(1, Math.floor(Number(e.count)) || 1);
