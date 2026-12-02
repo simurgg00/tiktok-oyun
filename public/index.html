@@ -28,8 +28,9 @@ canvas{display:block;height:100%;width:auto;max-width:100%;border-radius:6px;bac
 .it span{font-size:12px;font-weight:700;line-height:1.2}
 .it em{font:700 13px var(--body);font-style:normal;color:var(--gold)}
 #lb{display:flex;flex-direction:column;gap:4px}
-.lr{display:grid;grid-template-columns:20px 26px 1fr auto;align-items:center;gap:6px;font:700 20px/1.1 var(--display)}
-.lr img{height:26px;width:auto;justify-self:center}
+.lr{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:6px;font:700 20px/1.1 var(--display)}
+.lr b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr.empty{display:block;font:700 14px var(--body);color:var(--muted)}
 .lr i{font-style:normal;font-variant-numeric:tabular-nums;color:var(--gold)}
 .panel{background:var(--panel);border-radius:8px;padding:10px;box-sizing:border-box}
 .panel[hidden]{display:none}
@@ -103,7 +104,7 @@ body.fsmode .panel,body.fsmode .bar,body.fsmode #ctl{display:none!important}
     { k: 'amed', ab: 'AMED', name: 'AMED', col: '#2fa84f', gifts: [
       ['AMED hediye 1', 1, []], ['AMED hediye 2', 2, []], ['AMED hediye 3', 3, []]] }
   ];
-  var byK = {}, st = {}, pend = {};
+  var byK = {}, st = {}, pend = {}, users = {};
   T.forEach(function (t) { t.edge = t.k === 'bjk' ? '#111' : '#fff'; byK[t.k] = t; st[t.k] = 0; pend[t.k] = 2; });
 
   function findGift(name) {
@@ -225,10 +226,21 @@ body.fsmode .panel,body.fsmode .bar,body.fsmode #ctl{display:none!important}
 
   function updateHud() {
     T.forEach(function (t) { $('s-' + t.k).textContent = st[t.k]; $('n-' + t.k).textContent = count(t.k) + ' top'; });
-    var rk = T.slice().sort(function (a, b) { return st[b.k] - st[a.k]; });
-    $('lb').innerHTML = rk.map(function (t) {
-      return '<div class="lr"><span>' + (rk.indexOf(t) + 1) + '</span><img src="' + t.k + '.png" alt=""><b>' + t.ab + '</b><i>' + st[t.k] + '</i></div>';
-    }).join('');
+    var rk = Object.keys(users).map(function (n) { return { n: n, c: users[n] }; })
+      .sort(function (a, b) { return b.c - a.c; }).slice(0, 5);
+    var lb = $('lb'); lb.textContent = '';
+    if (!rk.length) {
+      var em = document.createElement('div'); em.className = 'lr empty'; em.textContent = 'Henüz hediye yok';
+      lb.appendChild(em);
+    }
+    rk.forEach(function (x, i) {
+      var row = document.createElement('div'); row.className = 'lr';
+      var a = document.createElement('span'); a.textContent = i + 1;
+      var b = document.createElement('b'); b.textContent = x.n;
+      var c = document.createElement('i'); c.textContent = x.c;
+      row.appendChild(a); row.appendChild(b); row.appendChild(c);
+      lb.appendChild(row);
+    });
     var l = leader();
     $('lead').textContent = l ? 'Önde: ' + l.name + ' · marş ' + (soundOn ? 'çalıyor' : 'kapalı') : 'Önde kimse yok · marş yok';
     playFile(soundOn && l ? l.k : null);
@@ -255,7 +267,9 @@ body.fsmode .panel,body.fsmode .bar,body.fsmode #ctl{display:none!important}
     if (e.type === 'gift') {
       var f = findGift(e.gift); if (!f) return;
       var n = Math.min(MAX_EV, f.g[1] * (Math.max(1, Math.floor(Number(e.count)) || 1)));
-      pend[f.t.k] += n; updateHud();
+      pend[f.t.k] += n;
+      users[u] = (users[u] || 0) + Math.max(1, Math.floor(Number(e.count)) || 1);
+      updateHud();
       say(u + ' · ' + f.g[0] + ' → ' + f.t.ab + ' +' + n + ' top', f.t);
     } else if (e.type === 'like') like(Number(e.count) || 1);
   }
