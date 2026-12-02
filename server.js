@@ -36,7 +36,7 @@ function start() {
     const prev = streaks[key] && now - streaks[key].t < 15000 ? streaks[key] : null;
     let add;
     if (d.repeatEnd) {
-      add = prev && prev.n === rc ? 0 : rc;   // seri bitti, zaten sayıldıysa tekrar sayma
+      add = prev ? Math.max(0, rc - prev.n) : rc;   // seri bitti: sadece henüz sayılmamış farkı ekle
       delete streaks[key];
     } else {
       add = prev && rc > prev.n ? rc - prev.n : rc;  // sadece artışı say
