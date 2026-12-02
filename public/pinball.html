@@ -75,7 +75,7 @@ body.fsmode .panel,body.fsmode .bar,body.fsmode #ctl{display:none!important}
 <div class="panel" id="panel">
   <div class="tcols" id="tcols"></div>
   <button class="b-like" id="t-lk" type="button">Beğeni</button>
-  <p class="note">Bu düğmeler gerçek hediyenin yerine geçer. Yorumlar oyunu etkilemez. Beğeni topları sallar ve konfeti patlatır. Top tamponlara çarptıkça kendi takımına puan kazandırır, alttaki çubuklar topu geri fırlatır. Önde olan takımın müziği çalar, sesi açmak için "Sesi aç" düğmesine bas.</p>
+  <p class="note">Bu düğmeler gerçek hediyenin yerine geçer. Yorumlar oyunu etkilemez. Beğeni topları sallar ve konfeti patlatır. Toplar sahadaki oyunculara çarpıp sekerek aşağı iner, alttaki çubuklar topu geri fırlatır. Top alttaki kaleye girerse kendi takımına 1 gol yazılır. Önde olan takımın müziği çalar, sesi açmak için "Sesi aç" düğmesine bas.</p>
 </div>
 
 <div id="ctl"><button id="cs" type="button">Ses</button><button id="cx" type="button">Çık</button></div>
@@ -84,8 +84,8 @@ body.fsmode .panel,body.fsmode .bar,body.fsmode #ctl{display:none!important}
 <script src="audio-data.js"></script>
 <script>
 (function () {
-  var W = 360, H = 640, DRAIN = 628;
-  var G = 900, BR = 6, E = 0.5, MAX_BALLS = 90, MAX_EV = 30, VMAX = 720;
+  var W = 360, H = 640, DRAIN = 622;
+  var G = 900, BR = 6, E = 0.5, MAX_BALLS = 90, MAX_EV = 30, VMAX = 720, FLIP_P = 0.7;
   var $ = function (id) { return document.getElementById(id); };
   var cv = $('c'), ctx = cv.getContext('2d');
   var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -179,22 +179,44 @@ body.fsmode .panel,body.fsmode .bar,body.fsmode #ctl{display:none!important}
   board.width = W * dpr; board.height = H * dpr;
   (function () {
     var bc = board.getContext('2d'); bc.scale(dpr, dpr);
-    bc.fillStyle = '#10261a'; bc.fillRect(0, 0, W, H);
-    bc.strokeStyle = 'rgba(244,247,242,.12)'; bc.lineWidth = 2;
-    bc.beginPath(); bc.arc(W / 2, 330, 150, 0, Math.PI * 2); bc.stroke();
-    bc.beginPath(); bc.arc(W / 2, 330, 70, 0, Math.PI * 2); bc.stroke();
+    var i, x, y, m = 6, hy = H / 2;
+    /* Çim şeritleri */
+    for (i = 0; i < 10; i++) { bc.fillStyle = i % 2 ? '#1c6b34' : '#237a3c'; bc.fillRect(0, i * H / 10, W, H / 10 + 1); }
+    /* Saha çizgileri */
+    bc.strokeStyle = 'rgba(255,255,255,.6)'; bc.fillStyle = 'rgba(255,255,255,.6)'; bc.lineWidth = 2; bc.lineJoin = 'round';
+    bc.strokeRect(m, m, W - 2 * m, H - 2 * m);
+    bc.beginPath(); bc.moveTo(m, hy); bc.lineTo(W - m, hy); bc.stroke();
+    bc.beginPath(); bc.arc(W / 2, hy, 52, 0, Math.PI * 2); bc.stroke();
+    bc.beginPath(); bc.arc(W / 2, hy, 3, 0, Math.PI * 2); bc.fill();
+    bc.strokeRect(90, m, 180, 92); bc.strokeRect(135, m, 90, 36);
+    bc.strokeRect(90, H - m - 92, 180, 92); bc.strokeRect(135, H - m - 36, 90, 36);
+    bc.beginPath(); bc.arc(W / 2, 62, 3, 0, Math.PI * 2); bc.fill();
+    bc.beginPath(); bc.arc(W / 2, H - 62, 3, 0, Math.PI * 2); bc.fill();
+    bc.beginPath(); bc.arc(W / 2, 62, 40, 0.451, Math.PI - 0.451); bc.stroke();
+    bc.beginPath(); bc.arc(W / 2, H - 62, 40, Math.PI + 0.451, 2 * Math.PI - 0.451); bc.stroke();
+    bc.beginPath(); bc.arc(m, m, 10, 0, Math.PI / 2); bc.stroke();
+    bc.beginPath(); bc.arc(W - m, m, 10, Math.PI / 2, Math.PI); bc.stroke();
+    bc.beginPath(); bc.arc(W - m, H - m, 10, Math.PI, 1.5 * Math.PI); bc.stroke();
+    bc.beginPath(); bc.arc(m, H - m, 10, 1.5 * Math.PI, 2 * Math.PI); bc.stroke();
+    /* Kılavuzlar */
     bc.lineCap = 'round'; bc.strokeStyle = 'rgba(244,247,242,.9)'; bc.lineWidth = GR * 2;
     GUIDES.forEach(function (g) { bc.beginPath(); bc.moveTo(g[0], g[1]); bc.lineTo(g[2], g[3]); bc.stroke(); });
+    /* Oyuncular (tamponlar): sadece sektirir, puan vermez */
     BUMPS.forEach(function (p) {
       bc.beginPath(); bc.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      bc.fillStyle = '#1b3a28'; bc.fill();
-      bc.lineWidth = 3; bc.strokeStyle = '#ffd23f'; bc.stroke();
+      bc.fillStyle = 'rgba(255,255,255,.2)'; bc.fill();
+      bc.lineWidth = 3; bc.strokeStyle = '#f4f7f2'; bc.stroke();
       bc.beginPath(); bc.arc(p.x, p.y, p.r - 6, 0, Math.PI * 2);
-      bc.fillStyle = 'rgba(255,210,63,.22)'; bc.fill();
-      bc.fillStyle = '#f4f7f2'; bc.font = '700 ' + Math.round(p.r * 0.9) + 'px "Barlow Condensed","Arial Narrow",sans-serif';
-      bc.textAlign = 'center'; bc.textBaseline = 'middle';
-      bc.fillText(String(p.v), p.x, p.y + 1);
+      bc.fillStyle = 'rgba(255,255,255,.25)'; bc.fill();
     });
+    /* Kale: alttaki giriş. Ağ + direkler */
+    var gx1 = 150, gx2 = 210, gy = 598;
+    bc.fillStyle = 'rgba(8,20,12,.85)'; bc.fillRect(gx1, gy, gx2 - gx1, H - gy);
+    bc.strokeStyle = 'rgba(255,255,255,.35)'; bc.lineWidth = 1; bc.lineCap = 'butt';
+    for (x = gx1 + 10; x < gx2; x += 10) { bc.beginPath(); bc.moveTo(x, gy); bc.lineTo(x, H); bc.stroke(); }
+    for (y = gy + 8; y < H; y += 8) { bc.beginPath(); bc.moveTo(gx1, y); bc.lineTo(gx2, y); bc.stroke(); }
+    bc.strokeStyle = '#fff'; bc.lineWidth = 4; bc.lineCap = 'round'; bc.lineJoin = 'round';
+    bc.beginPath(); bc.moveTo(gx1, H); bc.lineTo(gx1, gy); bc.lineTo(gx2, gy); bc.lineTo(gx2, H); bc.stroke();
   })();
 
   var balls = [], confetti = [], floats = [], ticker = [];
@@ -285,13 +307,19 @@ body.fsmode .panel,body.fsmode .bar,body.fsmode #ctl{display:none!important}
   }
   window.tiktokEvent = handle;
 
-  function bumperScore(b, p) {
-    var t = byK[b.k];
-    st[b.k] += p.v; p.fl = 0.25; p.c = t.col;
-    floats.push({ x: b.x, y: b.y - 10, text: '+' + p.v, t: t, life: 0.9 });
-    if (p.v >= 5) burst(p.x, p.y, 10, [t.col, '#ffd23f', '#f4f7f2']);
+  /* Tampona çarpma sadece yanıp söner ve ses çıkarır, puan vermez */
+  function bumperHit(b, p) {
+    p.fl = 0.25; p.c = byK[b.k].col;
     blip(p.v);
-    b.dirty = true;
+  }
+
+  /* Top kaleye girdi: takıma 1 gol */
+  function goal(b) {
+    var t = byK[b.k];
+    st[b.k] += 1;
+    floats.push({ x: Math.max(60, Math.min(W - 60, b.x)), y: 585, text: 'GOL! +1', t: t, life: 1.2 });
+    burst(b.x, 610, 16, [t.col, '#ffffff', '#ffd23f']);
+    blip(9);
   }
 
   /* Bir topu doğru parçasına (kılavuz/flipper) karşı çarptır. (svx, svy) yüzey hızı */
@@ -332,7 +360,7 @@ body.fsmode .panel,body.fsmode .bar,body.fsmode #ctl{display:none!important}
             b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny;
             var vn2 = b.vx * nx + b.vy * ny;
             if (vn2 < 300) { b.vx += (300 - vn2) * nx; b.vy += (300 - vn2) * ny; }
-            bumperScore(b, p);
+            bumperHit(b, p);
           }
         }
       }
@@ -367,14 +395,14 @@ body.fsmode .panel,body.fsmode .bar,body.fsmode #ctl{display:none!important}
         var dx = (b.x - f.px) * f.s, key = 'z' + fi;
         if (!b[key] && dx > -12 && dx < f.len + 8 && b.y > 515 && b.y < 600 && b.vy > 0) {
           b[key] = true;
-          if (Math.random() < 0.7) f.t = 0.16;
+          if (Math.random() < FLIP_P) f.t = 0.16;
         }
       });
     });
     for (var ss = 0; ss < 6; ss++) step(dt / 6);
     for (var q = balls.length - 1; q >= 0; q--) {
       if (balls[q].dirty) { balls[q].dirty = false; dirty = true; }
-      if (balls[q].y >= DRAIN) { balls.splice(q, 1); dirty = true; }
+      if (balls[q].y >= DRAIN) { goal(balls[q]); balls.splice(q, 1); dirty = true; }
     }
     if (dirty) updateHud();
     BUMPS.forEach(function (p) { if (p.fl > 0) p.fl = Math.max(0, p.fl - dt); });
